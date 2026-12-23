@@ -1,0 +1,396 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ABID CITY DRIVER 3D</title>
+<style>
+*{box-sizing:border-box}
+html,body{
+ margin:0;width:100%;height:100%;overflow:hidden;
+ background:#111;font-family:Arial;color:white;
+ touch-action:none
+}
+canvas{display:block}
+#loading{
+ position:fixed;inset:0;background:#111;
+ display:flex;align-items:center;justify-content:center;
+ z-index:20;font-size:20px
+}
+#hud{
+ position:fixed;top:10px;left:10px;
+ background:#101820dd;padding:10px 14px;
+ border-radius:12px;z-index:5
+}
+#hud b{color:#51caff}
+#speed{font-size:27px;font-weight:bold}
+#controls{
+ position:fixed;bottom:12px;left:12px;right:12px;
+ display:flex;justify-content:space-between;
+ align-items:end;z-index:5
+}
+.group{display:flex;gap:8px}
+button{
+ width:64px;height:58px;border:1px solid #ffffff77;
+ border-radius:12px;background:#172b40e8;
+ color:white;font-size:19px;font-weight:bold;
+ touch-action:none
+}
+#gas{background:#168443e8}
+#brake{background:#a42c2ce8}
+button:active{filter:brightness(1.5)}
+#help{
+ position:fixed;top:10px;right:10px;
+ background:#101820bb;padding:9px;border-radius:8px;
+ font-size:11px;z-index:5
+}
+#landscape{
+ position:fixed;inset:0;background:#111e;
+ z-index:15;display:none;
+ align-items:center;justify-content:center;
+ text-align:center;padding:25px
+}
+@media(orientation:portrait){
+ #landscape{display:flex}
+}
+</style>
+</head>
+<body>
+
+<div id="loading">LOADING ABID CITY...</div>
+
+<div id="landscape">
+ <div>
+  <div style="font-size:45px">📱↪️</div>
+  <h2>ROTATE YOUR PHONE</h2>
+  <p>Put your phone in landscape mode to play!</p>
+  <button onclick="this.parentElement.parentElement.style.display='none'">
+  PLAY
+  </button>
+ </div>
+</div>
+
+<div id="hud">
+ <b>🚗 ABID CITY DRIVER</b>
+ <div id="speed">0 KM/H</div>
+ <small id="gear">READY</small>
+</div>
+
+<div id="help">3D OPEN WORLD<br>FREE DRIVE</div>
+
+<div id="controls">
+ <div class="group">
+  <button id="left">◀</button>
+  <button id="right">▶</button>
+ </div>
+ <div class="group">
+  <button id="brake">BRAKE</button>
+  <button id="gas">GAS</button>
+ </div>
+</div>
+
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+// LANDSCAPE
+async function landscapeMode(){
+ try{
+  if(document.documentElement.requestFullscreen)
+   await document.documentElement.requestFullscreen();
+  if(screen.orientation?.lock)
+   await screen.orientation.lock("landscape");
+ }catch(e){}
+}
+document.addEventListener("pointerdown",landscapeMode,{once:true});
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x83c5ec);
+scene.fog=new THREE.Fog(0x83c5ec,80,220);
+
+const camera=new THREE.PerspectiveCamera(
+65,innerWidth/innerHeight,.1,500
+);
+
+const renderer=new THREE.WebGLRenderer({
+antialias:false
+});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.3));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+// LIGHT
+scene.add(new THREE.HemisphereLight(0xffffff,0x526b45,2));
+const sun=new THREE.DirectionalLight(0xffffff,2);
+sun.position.set(40,80,30);
+scene.add(sun);
+
+function material(color){
+return new THREE.MeshStandardMaterial({
+color,roughness:.85
+});
+}
+
+// GROUND
+const ground=new THREE.Mesh(
+new THREE.PlaneGeometry(500,500),
+material(0x3d8040)
+);
+ground.rotation.x=-Math.PI/2;
+ground.position.y=-.1;
+scene.add(ground);
+
+// ROADS
+const roadMat=material(0x33383d);
+function road(x,z,w,d){
+const o=new THREE.Mesh(
+new THREE.BoxGeometry(w,.12,d),roadMat
+);
+o.position.set(x,0,z);
+scene.add(o);
+}
+road(0,0,14,500);
+road(0,0,500,14);
+road(70,0,12,500);
+road(-70,0,12,500);
+road(0,70,500,12);
+road(0,-70,500,12);
+
+// ROAD MARKINGS
+const lineMat=material(0xffffff);
+for(let i=-240;i<250;i+=12){
+const a=new THREE.Mesh(
+new THREE.BoxGeometry(.2,.14,5),lineMat
+);
+a.position.set(0,.09,i);
+scene.add(a);
+const b=a.clone();
+b.position.set(i,.09,0);
+b.rotation.y=Math.PI/2;
+scene.add(b);
+}
+
+// BUILDINGS
+const colors=[
+0xe3d3b7,0xb9cedb,0xd6c5a3,
+0xaaaaaa,0x9bb5c1,0xd5a58b
+];
+
+function building(x,z,w,h,d,color){
+const g=new THREE.Group();
+
+const body=new THREE.Mesh(
+new THREE.BoxGeometry(w,h,d),material(color)
+);
+body.position.y=h/2;
+g.add(body);
+
+const windows=material(0x7cb7d1);
+for(let y=1.8;y<h-.7;y+=2.2){
+for(let xx=-w/2+.8;xx<w/2-.4;xx+=1.5){
+const win=new THREE.Mesh(
+new THREE.BoxGeometry(.7,.9,.08),windows
+);
+win.position.set(xx,y,d/2+.05);
+g.add(win);
+}
+}
+g.position.set(x,0,z);
+scene.add(g);
+}
+
+for(let x=-180;x<=180;x+=25){
+for(let z=-180;z<=180;z+=25){
+if(Math.abs(x)<18||Math.abs(z)<18||
+Math.abs(x-70)<15||Math.abs(x+70)<15||
+Math.abs(z-70)<15||Math.abs(z+70)<15)
+continue;
+
+building(
+x+(Math.random()-.5)*4,
+z+(Math.random()-.5)*4,
+9+Math.random()*5,
+8+Math.random()*25,
+9+Math.random()*5,
+colors[Math.floor(Math.random()*colors.length)]
+);
+}
+}
+
+// TREES
+function tree(x,z){
+const g=new THREE.Group();
+const trunk=new THREE.Mesh(
+new THREE.CylinderGeometry(.3,.4,2,6),
+material(0x69452b)
+);
+trunk.position.y=1;
+g.add(trunk);
+const leaves=new THREE.Mesh(
+new THREE.ConeGeometry(1.8,4,7),
+material(0x176b36)
+);
+leaves.position.y=3.5;
+g.add(leaves);
+g.position.set(x,0,z);
+scene.add(g);
+}
+for(let i=-230;i<230;i+=15){
+tree(11,i);tree(-11,i);
+tree(i,11);tree(i,-11);
+}
+
+// AVANZA STYLE CAR
+const car=new THREE.Group();
+scene.add(car);
+
+function cube(parent,w,h,d,color,x,y,z){
+const o=new THREE.Mesh(
+new THREE.BoxGeometry(w,h,d),material(color)
+);
+o.position.set(x,y,z);
+parent.add(o);
+return o;
+}
+
+// BODY
+cube(car,2.6,.8,4.7,0xd9dce0,0,.85,0);
+cube(car,2.45,.2,4.5,0xf3f3f3,0,1.25,0);
+
+// CABIN
+cube(car,2.25,1.35,2.8,0xd5dce2,0,1.85,-.2);
+cube(car,2.29,.8,2.4,0x294e62,0,1.92,-.2);
+cube(car,2.35,.12,2.6,0xd9dce0,0,2.35,-.2);
+
+// WINDSCREEN
+cube(car,2.2,.8,.08,0x284d60,0,1.95,1.28);
+
+// BUMPERS
+cube(car,2.55,.25,.2,0x333333,0,.5,2.35);
+cube(car,2.55,.25,.2,0x333333,0,.5,-2.35);
+
+// LIGHTS
+cube(car,.5,.3,.12,0xffffc4,-.8,1.05,2.37);
+cube(car,.5,.3,.12,0xffffc4,.8,1.05,2.37);
+cube(car,.4,.4,.12,0xd92a24,-.9,1.05,-2.37);
+cube(car,.4,.4,.12,0xd92a24,.9,1.05,-2.37);
+
+// WHEELS
+const wheels=[];
+for(const x of [-1.3,1.3]){
+for(const z of [-1.5,1.5]){
+const w=new THREE.Mesh(
+new THREE.CylinderGeometry(.48,.48,.28,12),
+material(0x171717)
+);
+w.rotation.z=Math.PI/2;
+w.position.set(x,.48,z);
+car.add(w);
+wheels.push(w);
+}
+}
+
+// MIRRORS
+cube(car,.25,.2,.3,0x222222,-1.35,1.55,1);
+cube(car,.25,.2,.3,0x222222,1.35,1.55,1);
+
+car.position.set(0,0,5);
+
+// DRIVING
+let speed=0;
+let steer=0;
+let gas=false;
+let brake=false;
+
+function hold(id,callback){
+const b=document.getElementById(id);
+b.addEventListener("pointerdown",e=>{
+e.preventDefault();
+b.setPointerCapture(e.pointerId);
+callback(true);
+});
+["pointerup","pointercancel","lostpointercapture"].forEach(ev=>{
+b.addEventListener(ev,()=>callback(false));
+});
+}
+hold("gas",v=>gas=v);
+hold("brake",v=>brake=v);
+hold("left",v=>steer=v?-1:steer===-1?0:steer);
+hold("right",v=>steer=v?1:steer===1?0:steer);
+
+addEventListener("keydown",e=>{
+if(["w","ArrowUp"].includes(e.key))gas=true;
+if(["s","ArrowDown"].includes(e.key))brake=true;
+if(["a","ArrowLeft"].includes(e.key))steer=-1;
+if(["d","ArrowRight"].includes(e.key))steer=1;
+});
+addEventListener("keyup",e=>{
+if(["w","ArrowUp"].includes(e.key))gas=false;
+if(["s","ArrowDown"].includes(e.key))brake=false;
+if(["a","ArrowLeft","d","ArrowRight"].includes(e.key))steer=0;
+});
+
+// CAMERA
+const target=new THREE.Vector3();
+const desired=new THREE.Vector3();
+
+function update(){
+requestAnimationFrame(update);
+
+if(gas)speed=Math.min(speed+.012,.85);
+else speed*=.985;
+
+if(brake){
+if(speed>0)speed=Math.max(0,speed-.035);
+else speed=Math.max(-.3,speed-.012);
+}
+
+if(!gas&&!brake&&Math.abs(speed)<.008)speed=0;
+
+if(Math.abs(speed)>.005){
+car.rotation.y-=steer*.018*Math.sign(speed)*
+Math.min(1,Math.abs(speed)*2);
+}
+
+const forward=new THREE.Vector3(
+Math.sin(car.rotation.y),0,Math.cos(car.rotation.y)
+);
+car.position.addScaledVector(forward,speed);
+
+wheels.forEach(w=>w.rotation.x+=speed*2);
+
+desired.set(
+car.position.x-Math.sin(car.rotation.y)*9,
+5.5,
+car.position.z-Math.cos(car.rotation.y)*9
+);
+camera.position.lerp(desired,.09);
+
+target.set(car.position.x,1.2,car.position.z);
+camera.lookAt(target);
+
+document.getElementById("speed").textContent=
+Math.round(Math.abs(speed)*120)+" KM/H";
+
+document.getElementById("gear").textContent=
+speed<-.01?"REVERSE":speed>.01?"DRIVE":"READY";
+
+renderer.render(scene,camera);
+}
+
+camera.position.set(0,6,-7);
+update();
+
+document.getElementById("loading").style.display="none";
+
+function resize(){
+camera.aspect=innerWidth/innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(innerWidth,innerHeight);
+}
+addEventListener("resize",resize);
+</script>
+</body>
+</html>
